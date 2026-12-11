@@ -1,4 +1,5 @@
 const express = require("express");
+require("dotenv").config();
 const cors = require("cors");
 
 const app = express();
@@ -10,5 +11,10 @@ app.use(express.json());
 app.get("/api/health", (req, res) => {
     res.status(200).json({ message: "Event Ticket Booking API is running" });
 });
+
+//User Registration API Checks
+const authRoutes = require("./routes/authRouts");
+
+app.use("/api/auth",authRoutes);
 
 module.exports = app;

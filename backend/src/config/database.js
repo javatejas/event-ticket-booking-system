@@ -1,0 +1,19 @@
+const Database = require("better-sqlite3");
+const { table } = require("console");
+const path = require("path");
+
+const db = new Database(
+    path.join(__dirname,"../../database.sqlite")
+);
+
+db.exec(`
+  CREATE TABLE IF NOT EXISTS users (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    email TEXT NOT NULL UNIQUE,
+    password TEXT NOT NULL,
+    role TEXT NOT NULL DEFAULT 'user'
+  )
+`);
+
+module.exports = db;
