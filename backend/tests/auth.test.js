@@ -1,7 +1,100 @@
 const request = require("supertest");
 const app = require("../src/app");
+const authorizeAdmin = require("../src/middleware/adminMiddleware");
+let userToken;
+let adminToken;
 
 describe("User Registration API", () => {
+
+  beforeEach(async () => {
+  const user = await request(app)
+    .post("/api/auth/register")
+    .send({
+      name: "Test User",
+      email: `user${Date.now()}@example.com`,
+      password: "password123"
+    });
+
+  const userLogin = await request(app)
+    .post("/api/auth/login")
+    .send({
+      email: user.body.user.email,
+      password: "password123"
+    });
+
+  userToken = userLogin.body.token;
+
+  const admin = await request(app)
+    .post("/api/auth/register")
+    .send({
+      name: "Test Admin",
+      email: `admin${Date.now()}@example.com`,
+      password: "password123"
+    });
+
+  // Temporarily promote this test user to admin in the test database.
+  const db = require("../src/config/database");
+  db.prepare("UPDATE users SET role = 'admin' WHERE email = ?")
+    .run(admin.body.user.email);
+
+  const adminLogin = await request(app)
+    .post("/api/auth/login")
+    .send({
+      email: admin.body.user.email,
+      password: "password123"
+    });
+
+  adminToken = adminLogin.body.token;
+});
+
+  //admin
+  test("should reject normal users from admin-only routes", async () => {
+  const response = await request(app)
+    .get("/api/admin-test")
+    .set("Authorization", `Bearer ${userToken}`);
+
+  expect(response.status).toBe(403);
+  expect(response.body.message).toBe("Admin access required");
+});
+
+test("should allow admins to access admin-only routes", async () => {
+  const response = await request(app)
+    .get("/api/admin-test")
+    .set("Authorization", `Bearer ${adminToken}`);
+
+  expect(response.status).toBe(200);
+});
+
+//JWT
+test("should reject an invalid JWT token", async () => {
+
+  const response = await request(app)
+    .get("/api/auth/me")
+    .set("Authorization", "Bearer invalid.token.here");
+
+  expect(response.statusCode).toBe(401);
+
+  expect(response.body.message).toBe(
+    "Invalid or expired token"
+  );
+
+});
+
+
+
+test("should reject access without a JWT token", async () => {
+
+  const response = await request(app)
+    .get("/api/auth/me");
+
+  expect(response.statusCode).toBe(401);
+
+  expect(response.body.message).toBe(
+    "Access token required"
+  );
+
+});
+
 
 
 test("should login successfully and return a JWT token", async () => {
